@@ -2654,6 +2654,7 @@ EXPORT_SYMBOL_GPL(set_smartpa_codec);
 
 static void smartpa_dai_link_select(void)
 {
+	static struct snd_soc_dai_link_component single_aw882xx_rx_codecs[2];
 	struct snd_soc_dai_link *dailink = msm_tdm_dai_links;
 	int size = ARRAY_SIZE(msm_tdm_dai_links);
 	int i = 0;
@@ -2669,6 +2670,19 @@ static void smartpa_dai_link_select(void)
 			|| !strncmp(dailink[i].name, tdm_tx_dailink_name[tdm_tx_id], strlen(dailink[i].name))) {
 			dailink[i].codecs = smartpa_dails;
 			dailink[i].num_codecs = smartpa_count;
+			if (smartpa_count == 1 && smartpa_num == SMARTPA_AW882XX &&
+			    !strcmp(dailink[i].name, LPASS_BE_QUIN_TDM_RX_0)) {
+				/*
+				 * The shared playback bus carries three TDM slots,
+				 * including ultrasound. A single amp advertises two
+				 * channels. Keep the stub so ASoC uses the CPU DAI
+				 * limits for the bus as it does with two real amps.
+				 */
+				single_aw882xx_rx_codecs[0] = smartpa_dails[0];
+				single_aw882xx_rx_codecs[1] = quin_tdm_rx_0_codecs[0];
+				dailink[i].codecs = single_aw882xx_rx_codecs;
+				dailink[i].num_codecs = ARRAY_SIZE(single_aw882xx_rx_codecs);
+			}
 			pr_info("%s dailink:%s codec_name: %s codec_dai: %s \n", __func__,
 				dailink[i].name, smartpa_dails[0].name, smartpa_dails[0].dai_name);
 		}
