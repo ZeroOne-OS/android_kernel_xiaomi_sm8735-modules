@@ -2683,8 +2683,9 @@ static void smartpa_dai_link_select(void)
 				dailink[i].codecs = single_aw882xx_rx_codecs;
 				dailink[i].num_codecs = ARRAY_SIZE(single_aw882xx_rx_codecs);
 			}
-			pr_info("%s dailink:%s codec_name: %s codec_dai: %s \n", __func__,
-				dailink[i].name, smartpa_dails[0].name, smartpa_dails[0].dai_name);
+			pr_info("%s dailink:%s num_codecs:%d codec_name:%s codec_dai:%s\n", __func__,
+				dailink[i].name, dailink[i].num_codecs,
+				smartpa_dails[0].name, smartpa_dails[0].dai_name);
 		}
 	}
 }
@@ -2757,11 +2758,28 @@ static int msm_asoc_machine_probe(struct platform_device *pdev)
 				"qcom,dedicated-wsa2", NULL);
 
 	//add for smartpa compatible begin
-	if (probe_cout == 0) {
-		smartpa_dai_link_select();
+	if (probe_cout == 0)
 		smartpa_sysfs_init();
-	}
 	probe_cout++;
+	/*
+	 * Defer briefly if a TDM smart PA is configured in DT but neither aw882xx nor
+	 * sia91xx has probed yet (modprobe pulls machine_dlkm in before sia91xx_dlkm).
+	 * Always re-run smartpa_dai_link_select() on deferred probes so every probed
+	 * amp (both SIA91xx and AW882xx channels) is bound to the TDM DAI links.
+	 */
+	if (smartpa_count == 0 && probe_cout <= 5) {
+		u32 tdm_intf = 0;
+
+		if (!of_property_read_u32(pdev->dev.of_node, "qcom,tdm-audio-intf",
+					  &tdm_intf) && tdm_intf) {
+			dev_info(&pdev->dev,
+				 "%s: waiting for smartpa codecs before registering card (attempt %d)\n",
+				 __func__, probe_cout);
+			ret = -EPROBE_DEFER;
+			goto err;
+		}
+	}
+	smartpa_dai_link_select();
 	//end for smartpa compatibe end
 
 	card = populate_snd_card_dailinks(&pdev->dev, pdata->wsa_max_devs);
