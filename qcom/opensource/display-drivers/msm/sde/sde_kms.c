@@ -1411,6 +1411,7 @@ int sde_kms_vm_trusted_prepare_commit(struct sde_kms *sde_kms,
 }
 
 extern int kp_active_mode(void);
+extern bool kp_frame_boost_enabled(void);
 static void sde_kms_prepare_commit(struct msm_kms *kms,
 		struct drm_atomic_state *state)
 {
@@ -1441,15 +1442,10 @@ static void sde_kms_prepare_commit(struct msm_kms *kms,
 		goto end;
 	}
 
-	/* A frequency floor on every frame is for the performance profiles only */
-	switch (kp_active_mode()) {
-	case 4:
-	case 5:
+	/* Per-frame CPU/bus floor is reserved for Ultra Bypass (mode 5) when enabled */
+	if (kp_active_mode() == 5 && kp_frame_boost_enabled()) {
 		cpu_boost_kick(8);
 		qcom_dcvs_bus_boost_kick(8);
-		break;
-	default:
-		break;
 	}
 
 	if (sde_kms->first_kickoff) {
