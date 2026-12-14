@@ -1,6 +1,9 @@
 KBUILD_OPTIONS+= MMRM_ROOT=$(KERNEL_SRC)/$(M)
 
+# Own recipe so the catch-all rule below does not forward "all" to the
+# kernel, which builds the kernel image on 6.12 instead of the modules.
 all: modules
+	@:
 
 modules:
 	$(MAKE) -C $(KERNEL_SRC) M=$(M) modules $(KBUILD_OPTIONS)
