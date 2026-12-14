@@ -4,6 +4,7 @@
  * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
  */
 
+#include <linux/vmalloc.h>
 #include <linux/iommu.h>
 #include <linux/workqueue.h>
 #include "msm_media_info.h"

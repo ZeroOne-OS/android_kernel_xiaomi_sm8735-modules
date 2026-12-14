@@ -4,6 +4,7 @@
  * Copyright (c) 2022-2025, Qualcomm Innovation Center, Inc. All rights reserved.
  */
 
+#include <linux/vmalloc.h>
 #include <linux/types.h>
 #include <linux/hash.h>
 
