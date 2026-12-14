@@ -10,6 +10,7 @@
 #include <linux/fs.h>
 #include <linux/dma-buf.h>
 #include <linux/sched/task.h>
+#include <linux/file.h>
 #include <linux/version.h>
 #include "msm_cvp_common.h"
 #include "cvp_hfi_api.h"
@@ -74,7 +75,7 @@ int print_smem(u32 tag, const char *str, struct msm_cvp_inst *inst,
 	if (smem->dma_buf) {
 		i = get_pkt_index_from_type(smem->pkt_type);
 		if (i > 0)
-			strlcpy(name, cvp_hfi_defs[i].name, PKT_NAME_LEN);
+			strscpy(name, cvp_hfi_defs[i].name, PKT_NAME_LEN);
 
 		if (!atomic_read(&smem->refcount))
 			dprintk(tag,
@@ -241,8 +242,18 @@ static bool __is_buf_valid(struct msm_cvp_inst *inst,
 static struct file *msm_cvp_fget(unsigned int fd, struct task_struct *task,
 			fmode_t mask, unsigned int refs)
 {
-	struct files_struct *files = task->files;
 	struct file *file;
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 7, 0))
+	/* files_lookup_fd_rcu() is gone; fget_task() takes the reference */
+	file = fget_task(task, fd);
+	if (file && (file->f_mode & mask)) {
+		fput(file);
+		file = NULL;
+	}
+
+	return file;
+#else
+	struct files_struct *files = task->files;
 
 	if (!files)
 		return NULL;
@@ -267,6 +278,7 @@ loop:
 	rcu_read_unlock();
 
 	return file;
+#endif
 }
 
 static struct dma_buf *cvp_dma_buf_get(struct file *file, int fd,
