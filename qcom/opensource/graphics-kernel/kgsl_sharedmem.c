@@ -5,6 +5,7 @@
  */
 
 #include <asm/cacheflush.h>
+#include <linux/vmalloc.h>
 #include <linux/of_platform.h>
 #include <linux/highmem.h>
 #include <linux/slab.h>
@@ -1091,11 +1092,15 @@ static int kgsl_shmem_alloc_pages(struct kgsl_memdesc *memdesc)
 }
 
 static void kgsl_shmem_fill_page(void *ptr,
-	struct shmem_inode_info *inode, struct folio **folio)
+	struct shmem_inode_info *inode, struct folio **folio, int order)
 {
 	struct kgsl_memdesc *memdesc = (struct kgsl_memdesc *)inode->android_vendor_data1;
 
-	if (IS_ERR_OR_NULL(memdesc))
+	/*
+	 * shmem_page_list only holds split 4K pages; leave large-folio
+	 * requests (order > 0, possible since 6.12) to shmem itself.
+	 */
+	if (IS_ERR_OR_NULL(memdesc) || order)
 		return;
 
 	mutex_lock(&memdesc->lock);
