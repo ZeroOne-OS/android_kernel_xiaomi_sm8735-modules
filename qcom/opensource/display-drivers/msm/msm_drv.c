@@ -102,6 +102,7 @@
 
 static DEFINE_MUTEX(msm_release_lock);
 
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(6, 12, 0))
 static void msm_fb_output_poll_changed(struct drm_device *dev)
 {
 	struct msm_drm_private *priv = NULL;
@@ -116,6 +117,7 @@ static void msm_fb_output_poll_changed(struct drm_device *dev)
 	if (priv->fbdev)
 		drm_fb_helper_hotplug_event(priv->fbdev);
 }
+#endif
 
 static void msm_drm_display_thread_priority_worker(struct kthread_work *work)
 {
@@ -166,7 +168,9 @@ int msm_atomic_check(struct drm_device *dev,
 
 static const struct drm_mode_config_funcs mode_config_funcs = {
 	.fb_create = msm_framebuffer_create,
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(6, 12, 0))
 	.output_poll_changed = msm_fb_output_poll_changed,
+#endif
 	.atomic_check = msm_atomic_check,
 	.atomic_commit = msm_atomic_commit,
 	.atomic_state_alloc = msm_atomic_state_alloc,
@@ -1682,6 +1686,14 @@ static int msm_release(struct inode *inode, struct file *filp)
 
 	ret = drm_release(inode, filp);
 	filp->private_data = NULL;
+#if (KERNEL_VERSION(6, 12, 0) <= LINUX_VERSION_CODE)
+	/*
+	 * drm_driver.lastclose is gone since 6.12: run it here once the
+	 * last file of the device is released, as drm_release() used to.
+	 */
+	if (!ret && !atomic_read(&dev->open_count))
+		msm_lastclose(dev);
+#endif
 end:
 	mutex_unlock(&msm_release_lock);
 	return ret;
@@ -1908,7 +1920,6 @@ static const struct file_operations fops = {
 	.compat_ioctl       = drm_compat_ioctl,
 	.poll               = drm_poll,
 	.read               = drm_read,
-	.llseek             = no_llseek,
 	.mmap               = msm_gem_mmap,
 };
 
@@ -1919,7 +1930,9 @@ static struct drm_driver msm_driver = {
 				DRIVER_MODESET,
 	.open               = msm_open,
 	.postclose          = msm_postclose,
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(6, 12, 0))
 	.lastclose          = msm_lastclose,
+#endif
 	.release	    = msm_drm_release,
 #if (LINUX_VERSION_CODE < KERNEL_VERSION(5, 15, 0))
 	.irq_handler        = msm_irq,
@@ -2400,12 +2413,11 @@ static int msm_pdev_probe(struct platform_device *pdev)
 	return component_master_add_with_match(&pdev->dev, &msm_drm_ops, match);
 }
 
-static int msm_pdev_remove(struct platform_device *pdev)
+static void msm_pdev_remove(struct platform_device *pdev)
 {
 	component_master_del(&pdev->dev, &msm_drm_ops);
 	of_platform_depopulate(&pdev->dev);
 
-	return 0;
 }
 
 static void msm_pdev_shutdown(struct platform_device *pdev)
