@@ -4956,8 +4956,12 @@ static int kgsl_mmap(struct file *file, struct vm_area_struct *vma)
 	}
 
 	if (entry->memdesc.shmem_filp) {
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 0))
+		vma_set_file(vma, entry->memdesc.shmem_filp);
+#else
 		fput(vma->vm_file);
 		vma->vm_file = get_file(entry->memdesc.shmem_filp);
+#endif
 	}
 
 	/*
