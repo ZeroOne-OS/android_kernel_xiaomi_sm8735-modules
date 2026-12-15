@@ -124,7 +124,7 @@ DATARMNETaceba3d00e[DATARMNETf03ba54970]++;return;}adjustment=perm_size-
 static_pool_size[pageorder];if(perm_size==static_pool_size[pageorder])return;
 spin_lock_irqsave(&rmnet_mem_lock,flags);if(perm_size>static_pool_size[pageorder
 ]){for(i=(0xd2d+202-0xdf7);i<(adjustment);i++){newpage=__dev_alloc_pages(
-GFP_ATOMIC,pageorder);if(!newpage){continue;}rmnet_mem_add_page(newpage,
+GFP_ATOMIC|__GFP_NOWARN,pageorder);if(!newpage){continue;}rmnet_mem_add_page(newpage,
 pageorder);}}else{list_for_each_safe(entry,next,&(rmnet_mem_pool[pageorder])){
 mem_slot=list_entry(entry,struct mem_info,mem_head);list_del(&mem_slot->mem_head
 );put_page(mem_slot->addr);kfree(mem_slot);static_pool_size[pageorder]--;if(
