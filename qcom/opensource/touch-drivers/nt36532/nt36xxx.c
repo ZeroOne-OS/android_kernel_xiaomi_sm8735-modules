@@ -26,6 +26,7 @@
 #include <linux/of_irq.h>
 #include <uapi/linux/sched/types.h>
 #include <linux/sched.h>
+#include <linux/sched/task.h>
 #include <linux/cpumask.h>
 #include "nt36xxx.h"
 #if defined(CONFIG_DRM_MSM)
@@ -2477,6 +2478,37 @@ static irqreturn_t nvt_ts_work_func_irq_handler(int irq, void *data)
 	return IRQ_WAKE_THREAD;
 }
 
+static DEFINE_MUTEX(nvt_irq_affinity_lock);
+static struct task_struct *nvt_irq_task;
+static bool nvt_irq_game_mode;
+
+static void nvt_apply_irq_affinity_locked(struct task_struct *task, bool game_mode)
+{
+	struct cpumask irq_thread_cpu_mask;
+	int first_cpu = game_mode ? 2 : 0;
+	int last_cpu = game_mode ? 7 : 2;
+	int cpu;
+
+	cpumask_clear(&irq_thread_cpu_mask);
+	for (cpu = first_cpu; cpu <= last_cpu && cpu < nr_cpu_ids; cpu++)
+		cpumask_set_cpu(cpu, &irq_thread_cpu_mask);
+	if (!cpumask_empty(&irq_thread_cpu_mask))
+		set_cpus_allowed_ptr(task, &irq_thread_cpu_mask);
+	NVT_LOG("touch_irq_thread affinity -> cpus=%d-%d (game=%d)\n",
+		first_cpu, last_cpu, game_mode);
+}
+
+static void nvt_update_irq_affinity(bool game_mode)
+{
+	mutex_lock(&nvt_irq_affinity_lock);
+	if (nvt_irq_game_mode != game_mode) {
+		nvt_irq_game_mode = game_mode;
+		if (nvt_irq_task)
+			nvt_apply_irq_affinity_locked(nvt_irq_task, game_mode);
+	}
+	mutex_unlock(&nvt_irq_affinity_lock);
+}
+
 /*******************************************************
 Description:
 	Novatek touchscreen work function.
@@ -2502,24 +2534,17 @@ static irqreturn_t nvt_ts_work_func(int irq, void *data)
 	uint8_t *frame_data_packet;
 #endif
 
-	static struct task_struct *touch_task = NULL;
 	struct sched_param par = { .sched_priority = MAX_RT_PRIO - 1 };
-	struct cpumask irq_thread_cpu_mask;
 
-	if (touch_task == NULL) {
-		/* touch prio improve */
-		touch_task = current;
-		printk("nvt-ts:     touch_irq_thread prio improve to %d",
-		       MAX_RT_PRIO - 1);
-		sched_setscheduler_nocheck(touch_task, SCHED_FIFO, &par);
-
-		cpumask_clear(&irq_thread_cpu_mask);
-		for (int cpu = 0; cpu <= 2; cpu++) {
-			cpumask_set_cpu(cpu, &irq_thread_cpu_mask);
+	if (unlikely(!READ_ONCE(nvt_irq_task))) {
+		mutex_lock(&nvt_irq_affinity_lock);
+		if (!nvt_irq_task) {
+			get_task_struct(current);
+			WRITE_ONCE(nvt_irq_task, current);
+			sched_setscheduler_nocheck(current, SCHED_FIFO, &par);
+			nvt_apply_irq_affinity_locked(current, nvt_irq_game_mode);
 		}
-		set_cpus_allowed_ptr(touch_task, &irq_thread_cpu_mask);
-		printk("nvt-ts:     touch_irq_thread CPU affinity %d ",
-		       touch_task->nr_cpus_allowed);
+		mutex_unlock(&nvt_irq_affinity_lock);
 	}
 
 	if (ts->ts_selftest_process) {
@@ -3336,6 +3361,7 @@ static void nvt_set_cur_value(int mode, int *value)
 		mutex_lock(&ts->lock);
 		nvt_xm_htc_set_report_rate((int16_t)nvt_value);
 		mutex_unlock(&ts->lock);
+		nvt_update_irq_affinity(nvt_value > 120);
 		return;
 	}
 #endif
@@ -4477,6 +4503,14 @@ static void nvt_ts_remove(struct spi_device *client)
 
 	nvt_irq_enable(false);
 	free_irq(client->irq, ts);
+
+	mutex_lock(&nvt_irq_affinity_lock);
+	if (nvt_irq_task) {
+		put_task_struct(nvt_irq_task);
+		WRITE_ONCE(nvt_irq_task, NULL);
+	}
+	nvt_irq_game_mode = false;
+	mutex_unlock(&nvt_irq_affinity_lock);
 
 	mutex_destroy(&ts->xbuf_lock);
 	mutex_destroy(&ts->lock);
