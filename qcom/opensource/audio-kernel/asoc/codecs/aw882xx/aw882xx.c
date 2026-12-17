@@ -2026,7 +2026,7 @@ static struct snd_soc_dai_driver aw882xx_dai[] = {
 		.playback = {
 			.stream_name = "Speaker_Playback",
 			.channels_min = 1,
-			.channels_max = 2,
+			.channels_max = 4,
 			.rates = SNDRV_PCM_RATE_8000_48000 | SNDRV_PCM_RATE_96000,
 			.formats = (SNDRV_PCM_FMTBIT_S16_LE |
 				SNDRV_PCM_FMTBIT_S24_LE |
@@ -2035,7 +2035,7 @@ static struct snd_soc_dai_driver aw882xx_dai[] = {
 		.capture = {
 			.stream_name = "Speaker_Capture",
 			.channels_min = 1,
-			.channels_max = 2,
+			.channels_max = 4,
 			.rates = SNDRV_PCM_RATE_8000_48000 | SNDRV_PCM_RATE_96000,
 			.formats = (SNDRV_PCM_FMTBIT_S16_LE |
 				SNDRV_PCM_FMTBIT_S24_LE |
@@ -2065,7 +2065,7 @@ static struct snd_soc_dai_driver aw_dummy_dai = {
 	.playback = {
 		.stream_name = "Speaker_Playback",
 		.channels_min = 1,
-		.channels_max = 2,
+		.channels_max = 4,
 		.rates = SNDRV_PCM_RATE_8000_48000 | SNDRV_PCM_RATE_96000,
 		.formats = (SNDRV_PCM_FMTBIT_S16_LE |
 			SNDRV_PCM_FMTBIT_S24_LE |
@@ -2074,7 +2074,7 @@ static struct snd_soc_dai_driver aw_dummy_dai = {
 	.capture = {
 		.stream_name = "Speaker_Capture",
 		.channels_min = 1,
-		.channels_max = 2,
+		.channels_max = 4,
 		.rates = SNDRV_PCM_RATE_8000_48000 | SNDRV_PCM_RATE_96000,
 		.formats = (SNDRV_PCM_FMTBIT_S16_LE |
 			SNDRV_PCM_FMTBIT_S24_LE |

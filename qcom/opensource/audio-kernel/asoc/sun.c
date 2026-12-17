@@ -2671,7 +2671,8 @@ static void smartpa_dai_link_select(void)
 			dailink[i].codecs = smartpa_dails;
 			dailink[i].num_codecs = smartpa_count;
 			if (smartpa_count == 1 && smartpa_num == SMARTPA_AW882XX &&
-			    !strcmp(dailink[i].name, LPASS_BE_QUIN_TDM_RX_0)) {
+			    (!strcmp(dailink[i].name, LPASS_BE_QUIN_TDM_RX_0) ||
+			     !strcmp(dailink[i].name, LPASS_BE_QUIN_TDM_RX_0_VIRT))) {
 				/*
 				 * The shared playback bus carries three TDM slots,
 				 * including ultrasound. A single amp advertises two
@@ -2762,19 +2763,20 @@ static int msm_asoc_machine_probe(struct platform_device *pdev)
 		smartpa_sysfs_init();
 	probe_cout++;
 	/*
-	 * Defer briefly if a TDM smart PA is configured in DT but neither aw882xx nor
-	 * sia91xx has probed yet (modprobe pulls machine_dlkm in before sia91xx_dlkm).
-	 * Always re-run smartpa_dai_link_select() on deferred probes so every probed
-	 * amp (both SIA91xx and AW882xx channels) is bound to the TDM DAI links.
+	 * Defer briefly if a TDM smart PA is configured in DT and fewer than two
+	 * smart PA channels (aw882xx@34/35 or sia91xx@6c/6d) have probed yet
+	 * (modprobe can pull machine_dlkm in before smartpa modules or between
+	 * the first and second amp probing). Always re-run smartpa_dai_link_select()
+	 * on deferred probes so every probed amp is bound to the TDM DAI links.
 	 */
-	if (smartpa_count == 0 && probe_cout <= 5) {
+	if (smartpa_count < 2 && probe_cout <= 10) {
 		u32 tdm_intf = 0;
 
 		if (!of_property_read_u32(pdev->dev.of_node, "qcom,tdm-audio-intf",
 					  &tdm_intf) && tdm_intf) {
 			dev_info(&pdev->dev,
-				 "%s: waiting for smartpa codecs before registering card (attempt %d)\n",
-				 __func__, probe_cout);
+				 "%s: waiting for smartpa codecs before registering card (count %d, attempt %d)\n",
+				 __func__, smartpa_count, probe_cout);
 			ret = -EPROBE_DEFER;
 			goto err;
 		}
