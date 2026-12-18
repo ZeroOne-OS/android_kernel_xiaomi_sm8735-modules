@@ -7,6 +7,7 @@
 #include <linux/clk.h>
 #include <linux/delay.h>
 #include <linux/gpio.h>
+#include <linux/jiffies.h>
 #include <linux/of_gpio.h>
 #include <linux/platform_device.h>
 #include <linux/slab.h>
@@ -2765,20 +2766,32 @@ static int msm_asoc_machine_probe(struct platform_device *pdev)
 	/*
 	 * Defer briefly if a TDM smart PA is configured in DT and fewer than two
 	 * smart PA channels (aw882xx@34/35 or sia91xx@6c/6d) have probed yet
-	 * (modprobe can pull machine_dlkm in before smartpa modules or between
-	 * the first and second amp probing). Always re-run smartpa_dai_link_select()
-	 * on deferred probes so every probed amp is bound to the TDM DAI links.
+	 * (modprobe can pull machine_dlkm in before smartpa modules, between
+	 * the first and second amp probing, or while one amp defers on a shared
+	 * reset/spksw GPIO). Use a time-bounded window rather than a small retry
+	 * count so unrelated vendor_dlkm probes cannot exhaust the wait early.
+	 * Always re-run smartpa_dai_link_select() on deferred probes so every
+	 * probed amp is bound to the TDM DAI links.
 	 */
-	if (smartpa_count < 2 && probe_cout <= 10) {
+	if (smartpa_count < 2) {
+		static bool smartpa_wait_started;
+		static unsigned long smartpa_wait_start;
 		u32 tdm_intf = 0;
 
 		if (!of_property_read_u32(pdev->dev.of_node, "qcom,tdm-audio-intf",
 					  &tdm_intf) && tdm_intf) {
-			dev_info(&pdev->dev,
-				 "%s: waiting for smartpa codecs before registering card (count %d, attempt %d)\n",
-				 __func__, smartpa_count, probe_cout);
-			ret = -EPROBE_DEFER;
-			goto err;
+			if (!smartpa_wait_started) {
+				smartpa_wait_started = true;
+				smartpa_wait_start = jiffies;
+			}
+			if (time_before(jiffies,
+					smartpa_wait_start + msecs_to_jiffies(3000))) {
+				dev_info(&pdev->dev,
+					 "%s: waiting for smartpa codecs before registering card (count %d, attempt %d)\n",
+					 __func__, smartpa_count, probe_cout);
+				ret = -EPROBE_DEFER;
+				goto err;
+			}
 		}
 	}
 	smartpa_dai_link_select();

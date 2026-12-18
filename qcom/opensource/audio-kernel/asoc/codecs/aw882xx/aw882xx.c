@@ -2202,7 +2202,8 @@ static int aw882xx_gpio_request(struct aw882xx *aw882xx)
 		ret = devm_gpio_request_one(aw882xx->dev, aw882xx->reset_gpio,
 					    GPIOF_OUT_INIT_LOW, "aw882xx_rst");
 		if (ret) {
-			aw_dev_err(aw882xx->dev, "rst request failed");
+			aw_dev_err(aw882xx->dev, "rst request failed, ret %d",
+				   ret);
 			return ret;
 		}
 	}
@@ -2211,7 +2212,8 @@ static int aw882xx_gpio_request(struct aw882xx *aw882xx)
 		ret = devm_gpio_request_one(aw882xx->dev, aw882xx->irq_gpio,
 					    GPIOF_IN, "aw882xx_int");
 		if (ret) {
-			aw_dev_err(aw882xx->dev, "int request failed");
+			aw_dev_err(aw882xx->dev, "int request failed, ret %d",
+				   ret);
 			return ret;
 		}
 	}
@@ -2221,7 +2223,8 @@ static int aw882xx_gpio_request(struct aw882xx *aw882xx)
 					    GPIOF_OUT_INIT_LOW,
 					    "aw882xx_spksw");
 		if (ret) {
-			aw_dev_err(aw882xx->dev, "spksw request failed");
+			aw_dev_err(aw882xx->dev, "spksw request failed, ret %d",
+				   ret);
 			return ret;
 		}
 	}
@@ -2957,7 +2960,14 @@ static int aw882xx_i2c_probe(struct i2c_client *i2c,
 	}
 
 	/*get gpio resource*/
-	aw882xx_gpio_request(aw882xx);
+	ret = aw882xx_gpio_request(aw882xx);
+	if (ret) {
+		aw_dev_err(&i2c->dev,
+			   "aw882xx_gpio_request failed ret=%d, -EBUSY %d",
+			   ret, -EBUSY);
+		if (ret == -EBUSY || ret == -EPROBE_DEFER)
+			return -EPROBE_DEFER;
+	}
 
 	/* hardware reset */
 	aw882xx_hw_reset(aw882xx);

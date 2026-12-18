@@ -2341,7 +2341,7 @@ int sipa_i2c_probe(struct i2c_client *client)
 		if (ret) {
 			pr_err("[ err][%s] %s: rst gpio request failed!\n",
 			       LOG_FLAG, __func__);
-			if (ret == -EBUSY)
+			if (ret == -EBUSY || ret == -EPROBE_DEFER)
 				return -EPROBE_DEFER;
 		}
 	}
@@ -2367,6 +2367,8 @@ int sipa_i2c_probe(struct i2c_client *client)
 			if (ret) {
 				pr_err("[  err][%s] %s: spksw gpio request failed!\n",
 				       LOG_FLAG, __func__);
+				if (ret == -EBUSY || ret == -EPROBE_DEFER)
+					return -EPROBE_DEFER;
 				return ret;
 			}
 		}
