@@ -77,7 +77,13 @@ DATARMNETcab577d6ad=sizeof(struct ipv6hdr);}else{DATARMNET17f6bc1be5(
 DATARMNETcea0a33786);goto DATARMNETc1174a0f45;}if(!__pskb_pull_tail(
 DATARMNET543491eb0f,DATARMNETcab577d6ad)){DATARMNET17f6bc1be5(
 DATARMNETe1f92d8061);goto DATARMNETc1174a0f45;}else{skb_reset_network_header(
-DATARMNET543491eb0f);DATARMNET17f6bc1be5(DATARMNETce7e5f4f28);}}if(
+DATARMNET543491eb0f);DATARMNET17f6bc1be5(DATARMNETce7e5f4f28);}}
+/* The receive path may have stamped the packet with the wall clock. fq reads
+ * skb->tstamp as the time to send it and drops everything that far ahead, so
+ * clear it like ip_forward() does.
+ */
+skb_clear_tstamp(DATARMNET543491eb0f);
+if(
 DATARMNET543491eb0f->dev&&(DATARMNET543491eb0f->protocol==htons(ETH_P_IP))&&
 DATARMNET1a901c3d09==DATARMNET9bfbc31cd6){struct iphdr*DATARMNET86f1f2cdc9,
 DATARMNETbf6548198e;struct net_device*DATARMNET813ca18d06=NULL;struct flowi4 

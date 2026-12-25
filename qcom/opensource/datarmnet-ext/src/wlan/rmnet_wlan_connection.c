@@ -161,6 +161,12 @@ static rx_handler_result_t rmnet_wlan_receive_skb(struct sk_buff *skb, uint8_t n
 		}
 	}
 
+	/* The receive path may have stamped the packet with the wall clock. fq reads
+	 * skb->tstamp as the time to send it and drops everything that far ahead, so
+	 * clear it like ip_forward() does.
+	 */
+	skb_clear_tstamp(skb);
+
 	if (skb->dev && (skb->protocol == htons(ETH_P_IP)) &&
 	    network_type == DATA_PATH_PROXY_NET_LBO) {
 		struct iphdr *iph, __iph;

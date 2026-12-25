@@ -979,6 +979,12 @@ int rmnet_wlan_deliver_skb(struct sk_buff *skb,
 	/* clamp down any forwarded syn-acks */
 	rmnet_wlan_tcp_mss_clamp(skb, TCP_FLAG_SYN | TCP_FLAG_ACK);
 	skb->dev = device;
+
+	/* The receive path may have stamped the packet with the wall clock. fq reads
+	 * skb->tstamp as the time to send it and drops everything that far ahead, so
+	 * clear it like ip_forward() does.
+	 */
+	skb_clear_tstamp(skb);
 	dev_queue_xmit(skb);
 	rmnet_wlan_stats_update(RMNET_WLAN_STAT_PKT_FWD);
 	return 0;

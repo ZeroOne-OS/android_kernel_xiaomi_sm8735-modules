@@ -435,6 +435,11 @@ net_device*DATARMNET00dcb79bc4;DATARMNET00dcb79bc4=READ_ONCE(DATARMNET54338da2ff
 ->DATARMNET57656f6f2f);if(!DATARMNET00dcb79bc4){DATARMNET5ca94dbc3c(
 DATARMNET591885a019);return-ENODEV;}DATARMNET7ca470d54b(DATARMNET543491eb0f,
 TCP_FLAG_SYN|TCP_FLAG_ACK);DATARMNET543491eb0f->dev=DATARMNET00dcb79bc4;
+/* The receive path may have stamped the packet with the wall clock. fq reads
+ * skb->tstamp as the time to send it and drops everything that far ahead, so
+ * clear it like ip_forward() does.
+ */
+skb_clear_tstamp(DATARMNET543491eb0f);
 dev_queue_xmit(DATARMNET543491eb0f);DATARMNET5ca94dbc3c(DATARMNETf4c2a83526);
 return(0xd2d+202-0xdf7);}bool DATARMNET4eafcdee07(struct DATARMNETb89ecedefc*
 DATARMNET3396919a68)__must_hold(RCU){struct DATARMNET745f724205*
